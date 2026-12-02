@@ -63,6 +63,32 @@ app.get("/api/pizzas", (req, res) => {
   res.json(rows);
 });
 
+app.post("/api/pizzas", (req, res) => {
+  const { name, category, price, image, description, rating } = req.body || {};
+  if (!name || price == null) {
+    return res.status(400).json({ error: "Name and price are required." });
+  }
+  const info = db
+    .prepare("INSERT INTO pizzas (name, category, price, image, description, rating) VALUES (?, ?, ?, ?, ?, ?)")
+    .run(name, category || "Signature", Number(price), image || "", description || "", Number(rating || 4.8));
+  const created = db.prepare("SELECT * FROM pizzas WHERE id = ?").get(Number(info.lastInsertRowid));
+  res.status(201).json(created);
+});
+
+app.put("/api/pizzas/:id", (req, res) => {
+  const { name, category, price, image, description, rating } = req.body || {};
+  db.prepare(
+    "UPDATE pizzas SET name = COALESCE(?, name), category = COALESCE(?, category), price = COALESCE(?, price), image = COALESCE(?, image), description = COALESCE(?, description), rating = COALESCE(?, rating) WHERE id = ?"
+  ).run(name ?? null, category ?? null, price != null ? Number(price) : null, image ?? null, description ?? null, rating != null ? Number(rating) : null, Number(req.params.id));
+  const updated = db.prepare("SELECT * FROM pizzas WHERE id = ?").get(Number(req.params.id));
+  res.json(updated || { ok: true });
+});
+
+app.delete("/api/pizzas/:id", (req, res) => {
+  db.prepare("DELETE FROM pizzas WHERE id = ?").run(Number(req.params.id));
+  res.json({ ok: true });
+});
+
 app.post("/api/auth/register", (req, res) => {
   const { name, email, password } = req.body || {};
   if (!name || !email || !password) {
@@ -95,6 +121,17 @@ app.post("/api/auth/login", (req, res) => {
     return res.status(401).json({ error: "Invalid email or password." });
   }
   res.json(user);
+});
+
+app.put("/api/users/:id", (req, res) => {
+  const { name, email } = req.body || {};
+  db.prepare("UPDATE users SET name = COALESCE(?, name), email = COALESCE(?, email) WHERE id = ?").run(
+    name ?? null,
+    email ? email.trim().toLowerCase() : null,
+    Number(req.params.id)
+  );
+  const updated = db.prepare("SELECT id, name, email, role FROM users WHERE id = ?").get(Number(req.params.id));
+  res.json(updated || { ok: true });
 });
 
 app.get("/api/orders", (req, res) => {
