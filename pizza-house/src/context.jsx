@@ -1,7 +1,7 @@
 import {createContext,useContext,useState,useCallback,useEffect} from 'react'
 import {SIZES,PIZZAS,ORDERS} from './data'
 
-export const API = (import.meta.env.PROD ? "/api" : "http://localhost:5000/api")
+export const API = (import.meta.env.PROD ? "/api" : (import.meta.env.PROD ? "/api" : "http://localhost:5000/api"))
 const Ctx=createContext()
 export const useApp=()=>useContext(Ctx)
 
