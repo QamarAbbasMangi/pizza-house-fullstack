@@ -1,0 +1,11 @@
+@tailwind base;@tailwind components;@tailwind utilities;
+body{@apply bg-cream text-char font-sans antialiased}
+h1,h2,h3{@apply font-display tracking-tight}
+@layer components{
+.btn-primary{@apply inline-flex items-center justify-center gap-2 rounded-full bg-tomato px-6 py-3 font-medium text-white shadow-lg shadow-tomato/25 transition-colors hover:bg-tomato-dark}
+.btn-ghost{@apply inline-flex items-center justify-center gap-2 rounded-full border border-char/20 bg-white/70 px-6 py-3 font-medium transition-colors hover:bg-white}
+.btn-dark{@apply inline-flex items-center justify-center gap-2 rounded-full bg-char px-6 py-3 font-medium text-white hover:bg-black}
+.input{@apply w-full rounded-xl border border-char/15 bg-white px-4 py-3 outline-none transition focus:border-tomato focus:ring-2 focus:ring-tomato/20}
+.card{@apply rounded-3xl bg-white shadow-sm ring-1 ring-char/5}}
+:focus-visible{outline:2px solid #B8281A;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
