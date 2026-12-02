@@ -1,6 +1,7 @@
 {
   "name": "pizza-house-fullstack",
   "private": true,
+  "type": "module",
   "engines": {
     "node": "22.x"
   },

@@ -1,8 +1,12 @@
-const express = require("express");
-const cors = require("cors");
-const path = require("path");
-const fs = require("fs");
-const { DatabaseSync } = require("node:sqlite");
+import express from "express";
+import cors from "cors";
+import path from "path";
+import fs from "fs";
+import { fileURLToPath } from "url";
+import { DatabaseSync } from "node:sqlite";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -154,4 +158,4 @@ if (!process.env.VERCEL) {
   });
 }
 
-module.exports = app;
+export default app;
