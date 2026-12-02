@@ -54,6 +54,12 @@ db.exec(`
   );
 `);
 
+const userCols = db.prepare("PRAGMA table_info(users)").all().map((c) => c.name);
+if (!userCols.includes("role")) {
+  db.exec("ALTER TABLE users ADD COLUMN role TEXT DEFAULT 'customer'");
+  db.exec("UPDATE users SET role = 'admin' WHERE email LIKE '%admin%'");
+}
+
 app.get("/api/health", (req, res) => {
   res.json({ ok: true, db: dbPath });
 });
@@ -115,7 +121,7 @@ app.post("/api/auth/login", (req, res) => {
     return res.status(400).json({ error: "Email and password are required." });
   }
   const user = db
-    .prepare("SELECT id, name, email, role FROM users WHERE email = ? AND password = ?")
+    .prepare("SELECT id, name, email, COALESCE(role, 'customer') AS role FROM users WHERE email = ? AND password = ?")
     .get(email.trim().toLowerCase(), password);
   if (!user) {
     return res.status(401).json({ error: "Invalid email or password." });
@@ -130,7 +136,9 @@ app.put("/api/users/:id", (req, res) => {
     email ? email.trim().toLowerCase() : null,
     Number(req.params.id)
   );
-  const updated = db.prepare("SELECT id, name, email, role FROM users WHERE id = ?").get(Number(req.params.id));
+  const updated = db
+    .prepare("SELECT id, name, email, COALESCE(role, 'customer') AS role FROM users WHERE id = ?")
+    .get(Number(req.params.id));
   res.json(updated || { ok: true });
 });
 
