@@ -53,9 +53,9 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS pizzas (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
-    category TEXT,
+    cat TEXT,
     price REAL NOT NULL,
-    image TEXT,
+    img TEXT,
     description TEXT,
     rating REAL DEFAULT 4.8
   );
@@ -67,8 +67,10 @@ db.exec(`
     phone TEXT,
     address TEXT,
     items_summary TEXT NOT NULL,
+    items_json TEXT,
     total REAL NOT NULL,
     status INTEGER DEFAULT 0,
+    date_label TEXT,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
   );
 `);
@@ -89,22 +91,30 @@ app.get("/api/pizzas", (req, res) => {
 });
 
 app.post("/api/pizzas", (req, res) => {
-  const { name, category, price, image, description, rating } = req.body || {};
+  const { name, cat, category, price, img, image, description, rating } = req.body || {};
   if (!name || price == null) {
     return res.status(400).json({ error: "Name and price are required." });
   }
   const info = db
-    .prepare("INSERT INTO pizzas (name, category, price, image, description, rating) VALUES (?, ?, ?, ?, ?, ?)")
-    .run(name, category || "Signature", Number(price), image || "", description || "", Number(rating || 4.8));
+    .prepare("INSERT INTO pizzas (name, cat, price, img, description, rating) VALUES (?, ?, ?, ?, ?, ?)")
+    .run(name, cat || category || "Signature", Number(price), img || image || "", description || "", Number(rating || 4.8));
   const created = db.prepare("SELECT * FROM pizzas WHERE id = ?").get(Number(info.lastInsertRowid));
   res.status(201).json(created);
 });
 
 app.put("/api/pizzas/:id", (req, res) => {
-  const { name, category, price, image, description, rating } = req.body || {};
+  const { name, cat, category, price, img, image, description, rating } = req.body || {};
   db.prepare(
-    "UPDATE pizzas SET name = COALESCE(?, name), category = COALESCE(?, category), price = COALESCE(?, price), image = COALESCE(?, image), description = COALESCE(?, description), rating = COALESCE(?, rating) WHERE id = ?"
-  ).run(name ?? null, category ?? null, price != null ? Number(price) : null, image ?? null, description ?? null, rating != null ? Number(rating) : null, Number(req.params.id));
+    "UPDATE pizzas SET name = COALESCE(?, name), cat = COALESCE(?, cat), price = COALESCE(?, price), img = COALESCE(?, img), description = COALESCE(?, description), rating = COALESCE(?, rating) WHERE id = ?"
+  ).run(
+    name ?? null,
+    (cat ?? category) ?? null,
+    price != null ? Number(price) : null,
+    (img ?? image) ?? null,
+    description ?? null,
+    rating != null ? Number(rating) : null,
+    Number(req.params.id)
+  );
   const updated = db.prepare("SELECT * FROM pizzas WHERE id = ?").get(Number(req.params.id));
   res.json(updated || { ok: true });
 });
@@ -168,7 +178,7 @@ app.put("/api/users/:id", (req, res) => {
 
 app.get("/api/orders", (req, res) => {
   const rows = db
-    .prepare("SELECT id, order_code, customer, email, phone, address, items_summary, total, status, created_at FROM orders ORDER BY id DESC")
+    .prepare("SELECT id, order_code, customer, email, phone, address, items_summary, items_json, total, status, date_label, created_at FROM orders ORDER BY id DESC")
     .all();
   res.json(
     rows.map((r) => ({
@@ -181,7 +191,7 @@ app.get("/api/orders", (req, res) => {
       items: r.items_summary,
       total: r.total,
       status: r.status,
-      date: r.created_at,
+      date: r.date_label || r.created_at,
     }))
   );
 });
@@ -195,18 +205,20 @@ app.post("/api/orders", (req, res) => {
   const itemsSummary = Array.isArray(items)
     ? items.map((i) => `${i.name} (${i.size || "M"}) x${i.qty || 1}`).join(", ")
     : String(items);
+  const itemsJson = Array.isArray(items) ? JSON.stringify(items) : "[]";
+  const dateLabel = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
   db.prepare(
-    "INSERT INTO orders (order_code, customer, email, phone, address, items_summary, total, status) VALUES (?, ?, ?, ?, ?, ?, ?, 0)"
-  ).run(orderCode, customer, email || null, phone || null, address || null, itemsSummary, Number(total));
+    "INSERT INTO orders (order_code, customer, email, phone, address, items_summary, items_json, total, status, date_label) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)"
+  ).run(orderCode, customer, email || null, phone || null, address || null, itemsSummary, itemsJson, Number(total), dateLabel);
 
   const created = db
-    .prepare("SELECT id, order_code, customer, email, items_summary, total, status, created_at FROM orders WHERE order_code = ?")
+    .prepare("SELECT id, order_code, customer, email, items_summary, total, status, date_label, created_at FROM orders WHERE order_code = ?")
     .get(orderCode);
 
   res.status(201).json({
     id: created.order_code,
-    date: created.created_at,
+    date: created.date_label || created.created_at,
     items: created.items_summary,
     total: created.total,
     status: created.status,
