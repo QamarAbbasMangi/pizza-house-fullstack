@@ -1,5 +1,6 @@
 import express from "express";
 import cors from "cors";
+import crypto from "crypto";
 import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
@@ -23,13 +24,31 @@ if (process.env.VERCEL && !fs.existsSync(dbPath) && fs.existsSync(bundledDbPath)
 
 const db = new DatabaseSync(dbPath);
 
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const hash = crypto.scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${hash}`;
+}
+
+function verifyPassword(password, stored) {
+  if (!stored) return false;
+  if (!stored.includes(":")) return password === stored;
+  const [salt, key] = stored.split(":");
+  const hashBuffer = crypto.scryptSync(password, salt, 64);
+  const keyBuffer = Buffer.from(key, "hex");
+  return hashBuffer.length === keyBuffer.length && crypto.timingSafeEqual(hashBuffer, keyBuffer);
+}
+
 db.exec(`
   CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
     email TEXT UNIQUE NOT NULL,
-    password TEXT NOT NULL,
-    role TEXT DEFAULT 'customer'
+    password_hash TEXT NOT NULL,
+    phone TEXT DEFAULT '+92 300 000 0000',
+    address TEXT DEFAULT '12 Clifton Road, Sukkur',
+    role TEXT DEFAULT 'customer',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
   CREATE TABLE IF NOT EXISTS pizzas (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -96,20 +115,20 @@ app.delete("/api/pizzas/:id", (req, res) => {
 });
 
 app.post("/api/auth/register", (req, res) => {
-  const { name, email, password } = req.body || {};
+  const { name, email, password, phone, address } = req.body || {};
   if (!name || !email || !password) {
     return res.status(400).json({ error: "Name, email, and password are required." });
   }
   try {
+    const cleanEmail = email.trim().toLowerCase();
+    const hashed = hashPassword(password);
     const info = db
-      .prepare("INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, 'customer')")
-      .run(name.trim(), email.trim().toLowerCase(), password);
-    res.status(201).json({
-      id: Number(info.lastInsertRowid),
-      name: name.trim(),
-      email: email.trim().toLowerCase(),
-      role: "customer",
-    });
+      .prepare("INSERT INTO users (name, email, password_hash, phone, address, role) VALUES (?, ?, ?, ?, ?, 'customer')")
+      .run(name.trim(), cleanEmail, hashed, phone || "+92 300 000 0000", address || "12 Clifton Road, Sukkur");
+    const created = db
+      .prepare("SELECT id, name, email, phone, address, COALESCE(role, 'customer') AS role FROM users WHERE id = ?")
+      .get(Number(info.lastInsertRowid));
+    res.status(201).json(created);
   } catch (err) {
     res.status(409).json({ error: "Email already registered." });
   }
@@ -120,24 +139,29 @@ app.post("/api/auth/login", (req, res) => {
   if (!email || !password) {
     return res.status(400).json({ error: "Email and password are required." });
   }
-  const user = db
-    .prepare("SELECT id, name, email, COALESCE(role, 'customer') AS role FROM users WHERE email = ? AND password = ?")
-    .get(email.trim().toLowerCase(), password);
-  if (!user) {
+  const row = db
+    .prepare("SELECT id, name, email, password_hash, phone, address, COALESCE(role, 'customer') AS role FROM users WHERE email = ?")
+    .get(email.trim().toLowerCase());
+  if (!row || !verifyPassword(password, row.password_hash)) {
     return res.status(401).json({ error: "Invalid email or password." });
   }
+  const { password_hash, ...user } = row;
   res.json(user);
 });
 
 app.put("/api/users/:id", (req, res) => {
-  const { name, email } = req.body || {};
-  db.prepare("UPDATE users SET name = COALESCE(?, name), email = COALESCE(?, email) WHERE id = ?").run(
+  const { name, email, phone, address } = req.body || {};
+  db.prepare(
+    "UPDATE users SET name = COALESCE(?, name), email = COALESCE(?, email), phone = COALESCE(?, phone), address = COALESCE(?, address) WHERE id = ?"
+  ).run(
     name ?? null,
     email ? email.trim().toLowerCase() : null,
+    phone ?? null,
+    address ?? null,
     Number(req.params.id)
   );
   const updated = db
-    .prepare("SELECT id, name, email, COALESCE(role, 'customer') AS role FROM users WHERE id = ?")
+    .prepare("SELECT id, name, email, phone, address, COALESCE(role, 'customer') AS role FROM users WHERE id = ?")
     .get(Number(req.params.id));
   res.json(updated || { ok: true });
 });
