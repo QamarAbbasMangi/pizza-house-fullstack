@@ -1,0 +1,12 @@
+{
+  "name": "pizza-house-fullstack",
+  "private": true,
+  "scripts": {
+    "install-all": "npm install --prefix backend && npm install --prefix pizza-house",
+    "build": "npm run build --prefix pizza-house"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2"
+  }
+}

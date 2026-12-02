@@ -1,0 +1,14 @@
+{
+  "version": 2,
+  "buildCommand": "npm install --prefix pizza-house && npm run build --prefix pizza-house",
+  "outputDirectory": "pizza-house/dist",
+  "functions": {
+    "backend/server.js": {
+      "includeFiles": "backend/pizza_house.db"
+    }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/backend/server.js" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
